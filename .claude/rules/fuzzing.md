@@ -2,7 +2,7 @@
 
 nvme-cli has libFuzzer targets in `tests/fuzz/` and a tool,
 `scripts/fuzz/nvme-fuzz`, that builds, runs and evaluates them. The tool's
-reference is the "Fuzzing" section of `Documentation/TESTING.md` in
+reference is the "Fuzzing" section of `Documentation/guide/testing.md` in
 nvme-cli. This file covers the workflow around it: how to run, triage and
 fix findings, and how to get coverage where fuzzed data never reaches.
 

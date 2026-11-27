@@ -4,8 +4,9 @@ Changes to nvme-discoverd, to the fabrics code of nvme-cli and libnvme, or
 to the kernel's NVMe-oF transports need tests that break paths on a real
 host. [nvmf-failover](https://github.com/igaw/nvmf-failover) does that and
 checks the recovery; its README is the reference, the "NVMe-oF failover
-tests" section of `Documentation/TESTING.md` in nvme-cli the overview. This
-file covers how to run it from a session, and what went wrong before.
+tests" section of `Documentation/guide/testing.md` in nvme-cli the
+overview. This file covers how to run it from a session, and what went
+wrong before.
 
 ## Setup on the test host
 
