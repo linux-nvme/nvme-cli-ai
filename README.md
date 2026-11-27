@@ -40,6 +40,7 @@ The repository is not limited to any single AI platform and may evolve to suppor
 | `.claude/settings.json` | Shared permission allowlist for common build, test, and git commands |
 | `.claude/skills/nvme-spec/` | The `/nvme-spec` skill — verifies C types and commands against the NVMe specification |
 | `scripts/` | Helper scripts for checkpatch, fuzzing and CLI review, usable with or without an AI assistant |
+| `docs/` | How-to pages for AI-assisted work on nvme-cli, e.g. [adding tests and fuzz coverage with Claude Code](docs/tests-and-fuzz-coverage.md) |
 
 ## Scripts
 
