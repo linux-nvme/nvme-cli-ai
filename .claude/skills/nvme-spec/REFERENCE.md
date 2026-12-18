@@ -4,7 +4,7 @@ This document provides detailed guidance for implementing NVMe specification dat
 
 ## Base Type System
 
-The codebase uses Linux kernel-style types defined in `libnvme/src/nvme/types.h`:
+The codebase uses Linux kernel-style types defined in `<linux/types.h>`, or in `libnvme/src/nvme/types.h` on other systems:
 
 **Unsigned types:**
 - `__u8` - 8-bit unsigned (uint8_t)
@@ -95,7 +95,7 @@ enum nvme_example_field {
 
 ## Helper Macros
 
-The codebase provides these utility macros (defined in `nvme-types-base.h`) for working with bitfields:
+The codebase provides these utility macros (defined in `nvme-types-base-common.h`) for working with bitfields:
 
 - `NVME_GET(value, name)` - Extract field from complex value using shift and mask
 - `NVME_SET(value, name)` - Set field into complex value  
@@ -145,11 +145,17 @@ When refactoring types for spec compliance:
 Types are split across multiple headers in `libnvme/src/nvme/`:
 
 - `nvme-types.h` - Main include that pulls in all type headers
-- `nvme-types-base.h` - Base NVMe spec types (Identify, registers, etc.)
+- `nvme-types-base.h` - Base NVMe spec types (registers, opcodes, status codes, etc.), includes the other base headers
+- `nvme-types-base-id.h` - Identify data structures
+- `nvme-types-base-feat.h` - Features
+- `nvme-types-base-log.h` - Log pages
+- `nvme-types-base-common.h` - Helper macros
 - `nvme-types-nvm.h` - NVM Command Set specific types
 - `nvme-types-zns.h` - Zoned Namespace Command Set types
 - `nvme-types-fabrics.h` - NVMe over Fabrics types
 - `nvme-types-mi.h` - Management Interface types
+- `nvme-types-nbft.h` - NVMe Boot Firmware Table
+- `nvme-types-slm.h` - Subsystem Local Memory Command Set types
 
 When adding new types, place them in the appropriate file based on which spec section they come from.
 

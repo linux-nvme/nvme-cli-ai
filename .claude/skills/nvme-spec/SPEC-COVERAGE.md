@@ -13,6 +13,9 @@ already been checked (or re-ask whether a command set is worth auditing).
 - ❌ **Not implemented (confirmed)** — verified via code search that no real implementation exists (greenfield).
 - ❔ **Not yet audited** — no gap-analysis pass has been done; existing code (if any) is unverified against current spec text.
 
+nvme-cli has a short public version of this table in
+`Documentation/guide/spec-coverage.md`. Update both.
+
 Spec PDFs live in `~/specs/` (see GAP-ANALYSIS-WORKFLOW.md's "Where the actual
 spec PDFs live" section for the exact search).
 
@@ -66,7 +69,7 @@ See `project_zns_gap_audit` memory for full detail. **`nvme-types-zns.h`'s own d
 
 | Scope | Status | Notes |
 |---|---|---|
-| Host Addressable Namespaces log page (0x85, TP4184) | ✅ 2026-08-21 | The one piece that exists (`nvme-types-slm.h`) — verified byte-exact against Revision 1.3 (MAT bits BARA/CXLA, 16-byte descriptor, 16-byte header, all correct). Header doc comment says "Revision 1.2" but content matches 1.3 too (no drift between those revisions for this specific log page). |
+| Host Addressable Namespaces log page (0x85, TP4184) | ✅ 2026-08-21 | The one piece that exists (`nvme-types-slm.h`) — verified byte-exact against Revision 1.3 (MAT bits BARA/CXLA, 16-byte descriptor, 16-byte header, all correct). |
 | Everything else (Identify data structures, SLM Read/Write/Copy/Fill commands) | ❌ | Confirmed unimplemented — the header's own doc comment says so explicitly. Greenfield. |
 
 ## Not yet touched by any gap-analysis pass

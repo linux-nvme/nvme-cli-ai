@@ -65,13 +65,13 @@ grep -n "struct nvme_id_ctrl" ../nvme-cli/libnvme/src/nvme/nvme-types*.h
 Get actual compiled struct layout:
 ```bash
 # Show complete layout
-pahole -C nvme_id_ctrl .build/libnvme/src/libnvme.so.1
+pahole -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 
 # Check for holes/padding
-pahole --holes -C nvme_id_ctrl .build/libnvme/src/libnvme.so.1
+pahole --holes -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 
 # Show total size
-pahole -s -C nvme_id_ctrl .build/libnvme/src/libnvme.so.1
+pahole -s -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 ```
 
 **Interpreting pahole output:**
@@ -345,10 +345,10 @@ and place in /home/user/nvme-cli-ai/.claude/skills/nvme-spec/specs/
 grep -rn "struct nvme_id_ctrl" ../nvme-cli/libnvme/src/nvme/
 
 # Get struct layout
-pahole -C nvme_id_ctrl .build/libnvme/src/libnvme.so.1
+pahole -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 
 # Check for holes
-pahole --holes -C nvme_id_ctrl .build/libnvme/src/libnvme.so.1
+pahole --holes -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 
 # List all definitions in file
 grep -n "^\(struct\|enum\) nvme_" header.h

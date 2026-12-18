@@ -157,12 +157,12 @@ exit_code=$?
 
 ## File Size Considerations
 
-| File | Lines | Definitions | Est. Time |
-|------|-------|-------------|-----------|
-| nvme-types-zns.h | 235 | ~14 | < 30 sec |
-| nvme-types-nvm.h | 814 | ~30 | 1-2 min |
-| nvme-types-fabrics.h | 569 | ~25 | 1 min |
-| nvme-types-base.h | 9038 | ~150 | 5-10 min |
+| File | Definitions |
+|------|-------------|
+| nvme-types-zns.h | ~18 |
+| nvme-types-nvm.h | ~60 |
+| nvme-types-fabrics.h | ~47 |
+| nvme-types-base.h and nvme-types-base-{id,feat,log}.h | ~425 |
 
 For large files:
 - Progress updates shown during verification
@@ -173,11 +173,13 @@ For large files:
 
 | Header File | Spec Document |
 |-------------|---------------|
-| nvme-types-base.h | NVMe Base Specification |
+| nvme-types-base.h, nvme-types-base-{id,feat,log}.h | NVMe Base Specification |
 | nvme-types-nvm.h | NVM Command Set Spec |
 | nvme-types-zns.h | ZNS Command Set Spec |
 | nvme-types-fabrics.h | NVMe-oF Specification |
 | nvme-types-mi.h | NVMe-MI Specification |
+| nvme-types-slm.h | Subsystem Local Memory Command Set Spec |
+| nvme-types-nbft.h | NVMe Boot Specification |
 
 ## When to Use File vs Individual Verification
 
@@ -199,19 +201,16 @@ For large files:
 
 ## Examples from Real Files
 
-### Small File (nvme-types-zns.h - 235 lines)
+### Small File (nvme-types-zns.h)
 
 ```bash
 /nvme-spec verify-file nvme-types-zns.h
 
 # Expected output:
-# - 8 structs checked
-# - 6 enums checked  
-# - Completes in ~30 seconds
 # - Summary report with all findings
 ```
 
-### Large File (nvme-types-base.h - 9038 lines)
+### Large File (nvme-types-base.h)
 
 ```bash
 # Compact check first

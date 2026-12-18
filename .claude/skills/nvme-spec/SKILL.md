@@ -24,7 +24,7 @@ This skill provides three main capabilities:
 
 3. **Command Implementation Verification**: Verify NVMe commands match spec requirements
    - Command opcode verification
-   - Command structure field mapping
+   - Command Dword field mapping
    - Input/output parameter validation
    - Admin vs I/O command classification
    - See [COMMAND-VERIFICATION.md](COMMAND-VERIFICATION.md) for detailed procedures
@@ -42,7 +42,7 @@ This skill provides three main capabilities:
 - `/nvme-spec check CSTS register` - Check register bitfield implementation
 - `/nvme-spec verify-file nvme-types-zns.h` - Batch verify all types in a file (includes naming audit)
 - `/nvme-spec verify-command identify` - Verify Identify command implementation
-- `/nvme-spec audit-commands nvme-cmds.h` - Audit all command definitions
+- `/nvme-spec audit-commands nvme-cmds-base.h` - Audit all command definitions
 - `/nvme-spec gap-analysis "Base Spec chapter 5.2"` - Sweep a whole spec chapter/section for missing enums, constructors, and structs
 - `/nvme-spec refactor types` - Get type system refactoring guidance
 
@@ -110,13 +110,19 @@ ls -la /home/user/nvme-cli-ai/.claude/skills/nvme-spec/specs/
 
 ## Header File to Spec Mapping
 
-| Header File | Spec Document | Lines | Definitions |
-|-------------|---------------|-------|-------------|
-| nvme-types-base.h | NVMe Base Specification | 9038 | ~150 |
-| nvme-types-nvm.h | NVM Command Set Spec | 814 | ~30 |
-| nvme-types-zns.h | ZNS Command Set Spec | 235 | ~14 |
-| nvme-types-fabrics.h | NVMe-oF Specification | 569 | ~25 |
-| nvme-types-mi.h | NVMe-MI Specification | 461 | ~20 |
+| Header File | Spec Document | Definitions |
+|-------------|---------------|-------------|
+| nvme-types-base.h | NVMe Base Specification: registers, opcodes, status codes | ~140 |
+| nvme-types-base-id.h | NVMe Base Specification: Identify | ~110 |
+| nvme-types-base-feat.h | NVMe Base Specification: Features | ~40 |
+| nvme-types-base-log.h | NVMe Base Specification: log pages | ~135 |
+| nvme-types-base-common.h | Helper macros (`NVME_GET()`, `NVME_SET()`) | |
+| nvme-types-nvm.h | NVM Command Set Spec | ~60 |
+| nvme-types-zns.h | ZNS Command Set Spec | ~18 |
+| nvme-types-slm.h | Subsystem Local Memory Command Set Spec | ~3 |
+| nvme-types-fabrics.h | NVMe-oF Specification | ~47 |
+| nvme-types-nbft.h | NVMe Boot Specification | ~27 |
+| nvme-types-mi.h | NVMe-MI Specification | ~29 |
 
 ## Quick Examples
 
@@ -197,15 +203,15 @@ See [NAMING-PATTERNS.md](NAMING-PATTERNS.md) for detailed naming conventions.
 /nvme-spec verify-opcodes io
 
 # Audit all commands in a file
-/nvme-spec audit-commands nvme-cmds.h
+/nvme-spec audit-commands nvme-cmds-base.h
 ```
 
 **Output**: Command verification report with:
 - Opcode value verification
-- Command structure layout (DW0-15)
-- Field offset and type checking
+- Shift and mask of each Command Dword field
+- The constructor (`nvme_init_<command>()`)
 - Data transfer direction
-- Function signature verification
+- Constructor parameters
 
 ## Workflow Overview
 
@@ -302,10 +308,10 @@ See [COMMAND-VERIFICATION.md](COMMAND-VERIFICATION.md) for detailed step-by-step
 /nvme-spec verify-opcodes admin
 
 # 3. Audit all commands in the file
-/nvme-spec audit-commands libnvme/src/nvme/types.h
+/nvme-spec audit-commands nvme-cmds-base.h
 
-# 4. Check specific command structure with pahole
-pahole -C nvme_identify .build/libnvme/src/libnvme.so.3
+# 4. Check the data structure of the command with pahole
+pahole -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 
 # 5. Build with -Dioctl-tests=true and run the ioctl test suite.
 # ioctl-tests defaults to false, so a plain `meson test` build silently
@@ -340,10 +346,10 @@ meson setup .build -Dbuildtype=debug
 meson compile -C .build
 
 # Analyze struct layout
-pahole -C nvme_id_ctrl .build/libnvme/src/libnvme.so.1
+pahole -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 
 # Check for holes/padding
-pahole --holes -C nvme_id_ctrl .build/libnvme/src/libnvme.so.1
+pahole --holes -C nvme_id_ctrl .build/libnvme/src/libnvme3.so
 ```
 
 ### PDF Reading

@@ -114,7 +114,7 @@ constructors in section 5.2.12 reused pre-existing `NVME_FEAT_*` macros;
 zero new bitfield definitions were needed for 15 of the 17.
 
 ```bash
-grep -n "NVME_FEAT_POWER_LIMIT" libnvme/src/nvme/nvme-types-base.h
+grep -n "NVME_FEAT_POWER_LIMIT" libnvme/src/nvme/nvme-types-*.h
 ```
 
 Check before assuming a full new-type implementation is needed. This turns
@@ -157,7 +157,7 @@ for every new struct before committing:
 cat > /tmp/test_layout.c <<'EOF'
 #include <stdio.h>
 #include <stddef.h>
-#include <nvme/nvme-types-base.h>
+#include <nvme/nvme-types-base.h> /* includes -id, -feat, -log */
 int main(void) {
 	printf("%zu\n", sizeof(struct nvme_new_thing));
 	printf("%zu\n", offsetof(struct nvme_new_thing, some_field));
@@ -183,7 +183,7 @@ silent padding from a non-4-byte-aligned `__le32`).
 
 ## Step 6: file placement conventions
 
-- `nvme-cmds-base.h` / `nvme-types-base.h`: every generic Admin command,
+- `nvme-cmds-base.h` / `nvme-types-base*.h`: every generic Admin command,
   **including** ones scoped to a specific transport model if they're still
   a normal Admin opcode (Lockdown, Capacity Management, Virtualization
   Management, Discovery Information Management all live here despite being
@@ -230,8 +230,8 @@ sed -n '13592,13650p' /tmp/basespec.txt
 grep -rn "nvme_init_get_log" libnvme/src/nvme/nvme-cmds-*.h | grep -oE "nvme_init_get_log_[a-z_0-9]+" | sort -u
 
 # Diff a spec table's ID list against the enum in one pass
-grep -n "enum nvme_identify_cns" -A 60 libnvme/src/nvme/nvme-types-base.h | grep -E "NVME_IDENTIFY_CNS_.*="
+grep -n "enum nvme_identify_cns" -A 60 libnvme/src/nvme/nvme-types-base-id.h | grep -E "NVME_IDENTIFY_CNS_.*="
 
 # Check whether a shift/mask pair already exists before adding a new one
-grep -n "NVME_FEAT_POWER_LIMIT" libnvme/src/nvme/nvme-types-base.h
+grep -n "NVME_FEAT_POWER_LIMIT" libnvme/src/nvme/nvme-types-*.h
 ```

@@ -187,4 +187,4 @@ This skill is part of the nvme-cli-ai repository. Improvements and updates are w
 
 - nvme-cli project: https://github.com/linux-nvme/nvme-cli
 - NVMe specifications: https://nvmexpress.org/specifications/
-- libnvme documentation: https://libnvme.github.io/
+- libnvme documentation: https://libnvme.readthedocs.io/
