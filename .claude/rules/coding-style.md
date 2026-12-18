@@ -28,6 +28,19 @@ Before writing a small utility, grep for one — `shared/` already has most of t
   over wrapping the body in `if (fd != -1) { … }`.
 - **Don't abuse the ternary `?:` operator.** It's fine for a simple value selection, but when it starts nesting or spanning the line it's harder to read than a plain `if`/`else` — write the `if`/`else`.
 
+## Unused parameters and ignored return values
+
+- **Do not cast to `void`.** No `(void)param;` for an unused parameter or variable and no `(void)func();` for an ignored return value. The build uses `-Wall`, which warns about neither. gcc also ignores the cast for a function marked `warn_unused_result`.
+- **Mark an unused parameter with `__shr_unused`** (`shared/compiler-attributes-util.h`), not with a raw `__attribute__((unused))`. Only do so where the code around does; most callbacks and command functions leave the parameters unmarked.
+- **The attribute goes after the parameter name**, as `__maybe_unused` in the Linux kernel. For a function it goes after the storage class:
+  ```c
+  static int on_timeout(sd_event_source *src __shr_unused, void *user_data)
+  static __shr_unused int helper(void)
+  ```
+- **Never use `__shr_unused` in the installed libnvme headers.** `shared/` is internal and not part of the public interface. If such a header needs the attribute, a raw `__attribute__((unused))` is right.
+- **Use a return value that matters.** If no caller can act on the error, let the function return `void`. If one call ignores a result which most other callers check, Coverity may report it: handle the result, or dismiss the report.
+- **Loops over a JSON object that need only the values** use `json_object_object_foreachC()`. `json_object_object_foreach()` declares a `key` variable, which causes a warning if it is not used.
+
 ## Whitespace and layout
 
 - **80 columns max**, including comments (checkpatch enforces it).
