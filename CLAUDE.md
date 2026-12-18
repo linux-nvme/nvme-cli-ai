@@ -28,6 +28,8 @@ for all source edits, builds, and git operations.
 CLAUDE.md               This file — loaded automatically by Claude Code
 .gitignore              Prevents personal Claude state from being committed
 .claude/
+  settings.json         Shared permission allowlist
+  skills/nvme-spec/     The /nvme-spec skill
   rules/                Project-specific rules loaded by Claude Code
     accessor-workflow.md
     api-naming.md
@@ -39,6 +41,8 @@ CLAUDE.md               This file — loaded automatically by Claude Code
     git-workflow.md
     license-headers.md
     windows-cross-build.md
+docs/                   How-to pages for AI-assisted work
+scripts/                Helper scripts, see README.md
 ```
 
 ### What to commit vs. what to keep local
@@ -47,7 +51,7 @@ CLAUDE.md               This file — loaded automatically by Claude Code
 |-----------------------|--------------------------|
 | `CLAUDE.md` | `CLAUDE.local.md` |
 | `.claude/settings.json` | `.claude/settings.local.json` |
-| `.claude/commands/` | `~/.claude/` (global Claude state) |
+| `.claude/skills/` | `~/.claude/` (global Claude state) |
 | `.claude/rules/` | |
 
 ---
@@ -59,47 +63,68 @@ CLAUDE.md               This file — loaded automatically by Claude Code
 
 ## Project overview
 
-nvme-cli is the Linux command-line utility for NVM-Express (NVMe) SSDs. As of
-version 3.x, the libnvme library is fully integrated into this repository (not
-an external dependency, not a git submodule — the complete source lives in
-`libnvme/`). The project is dual-licensed: GPL-2.0-only for the CLI and
-plugins, LGPL-2.1-or-later for libnvme.
+nvme-cli is the command-line utility for NVM-Express (NVMe) devices: local
+PCIe drives and NVMe over Fabrics targets. It runs on Linux; FreeBSD and
+Windows builds cover a part of it. The libnvme library is part of this
+repository (not a submodule, the source is in `libnvme/`). The CLI and the
+plugins are GPL-2.0-or-later, libnvme and `shared/` are LGPL-2.1-or-later.
 
-Current version: **3.x**. Installed to `/usr/local/sbin/nvme` by default.
+The version is in `meson.build`, the changes of each release are in
+`NEWS.md`.
 
 **The ABI is stable** since the 3.0 release. Never change or remove
 an existing exported symbol. For a new exported symbol, ask the user whether
 it goes into the existing `_3` section or a new section for the next
 release. See `.claude/rules/accessor-workflow.md`, "After a stable release".
 
+The reference documents in the tree take precedence over this file. One
+exception: `CONTRIBUTING.md` always puts new exported symbols into a new
+`.ld` section, ask the user instead, as above.
+
+| Document | Content |
+|----------|---------|
+| `CONTRIBUTING.md` | Adding commands, plugins and tests; completions; accessors; commits |
+| `Documentation/guide/building.md` | Build options, dependencies, plugin modules |
+| `Documentation/guide/testing.md` | Test names and groups, sanitizers, fuzzing, nightly tests |
+| `Documentation/guide/spec-coverage.md` | What of the specifications was checked against libnvme |
+| `libnvme/design/*.md` | Configuration files, registry, exclusions, TID, pre-OS hand-over |
+| `MAINTAINERS` | Who looks after which part of the tree |
+
 ---
 
 ## Repository layout
 
 ```
-nvme.c                  Main CLI entry point + built-in command implementations (~11K lines)
-nvme.h                  Top-level public header: nvme_args struct, print flags, NVME_ARGS macro
-nvme-builtin.h          Registry of 118 built-in commands via ENTRY() macros
-nvme-cmds.c/.h          NVMe command/response structs mirroring the spec
-nvme-print-stdout.c     Human-readable output (~7K lines)
-nvme-print-json.c       JSON output (~5.8K lines)
-nvme-print-binary.c     Raw binary output
-nvme-print.h            Print function declarations
-nvme-models.c           Device model database
-fabrics.c/h             NVMe-oF (Fabrics) implementation
-plugin.c/h              Plugin loading, command dispatch, help system
-logging.c/h             Logging infrastructure
-util/                   argconfig, json wrapper, base64, crc32, suffix, table, cleanup, mem
-plugins/                32 vendor plugins (see below)
-libnvme/                Integrated libnvme library (NOT a submodule)
-unit/                   C unit tests (argconfig, suffix, uint128)
-tests/                  Python functional tests (real hardware)
-Documentation/          Man pages in AsciiDoc format
-scripts/                build.sh, release.sh, gen-hostnqn.sh
+src/                    The core of the nvme program
+  main.c, nvme.c        main(), the built-in command groups
+  plugin.c/h            Commands, plugins, command dispatch, help
+  plugin-loader.c/h     Loads plugin modules
+  argconfig.c/h         Option parser, OPT_* macros
+  args.c/h              struct nvme_args, print flags, parse_args()
+  global-options.c      The options every command accepts
+  global-ctx.c/h        parse_and_open(), sysfs paths
+  nvme-print*.c/h       Output helpers all commands share
+  cleanup.h             __cleanup_* macros for libnvme objects
+  privsep.c/h           CLI side of privilege separation
+plugins/                All commands, one directory per plugin
+  cmds-*/               Plugins of nvme itself (cmds-io, cmds-id, cmds-ocp, ...)
+  <vendor>/             Vendor plugins (micron, wdc, solidigm, ...)
+shared/                 Static helper library, prefix shr_ (see its README.md)
+libnvme/                The libnvme library, its Python bindings and tests
+discoverd/              nvme-discoverd, the NVMe-oF discovery daemon
+keysd/                  nvme-keysd, provisions TLS and authentication keys
+daemon-util/            Code the daemons share
+nvmf-autoconnect/       Legacy udev/systemd autoconnect
+tests/
+  cli/                  Mock tests: the nvme binary against a mocked device
+  unit/                 Unit tests of src/ (C and Python)
+  fuzz/                 Fuzz targets and their corpus
+  e2e/                  Tests against real hardware
+Documentation/          Man pages (AsciiDoc) and the guide (guide/*.md)
+completions/            Generated shell completions
+scripts/                build.sh, release.sh, fuzz/, mcp/, dashboard/, ...
 ccan/                   Embedded utility library
-nvmf-autoconnect/       Systemd integration for NVMe-oF auto-connect
-completions/            Shell completion files
-.github/workflows/      14 CI workflows
+.github/workflows/      CI
 ```
 
 ---
@@ -109,137 +134,144 @@ completions/            Shell completion files
 Run all build commands from `../nvme-cli/`:
 
 ```bash
-meson setup .build              # Configure (default: debugoptimized)
+meson setup .build              # Configure
 meson compile -C .build         # Build
-meson test -C .build            # Run unit tests
+meson test -C .build            # Run the tests
 meson install -C .build         # Install
 
 # Common option overrides
-meson setup .build -Dplugins=intel,wdc,ocp   # Subset of plugins
-meson setup .build -Ddocs=man                # Build man pages
-meson setup .build -Db_sanitize=address      # AddressSanitizer
-meson setup .build --default-library=static  # Static libnvme
+meson setup .build -Dplugins=intel,wdc,ocp          # Subset of plugins
+meson setup .build -Dplugin-modules=disabled        # Link the plugins in
+meson setup .build-asan -Db_sanitize=address,undefined
 
-# CI-style build (used by GitHub Actions)
-./scripts/build.sh               # meson + ninja, default settings
+# The CI build (build directory .build-ci)
+./scripts/build.sh               # default settings
 ./scripts/build.sh -c clang      # Use clang
 ./scripts/build.sh -b release    # Release build type
-
-# Legacy Make wrapper (still supported)
-make && make install
+./scripts/build.sh -x            # Run the tests under valgrind
+./scripts/build.sh -h            # All options and configs
 ```
 
 **Key meson_options.txt options:**
 
 | Option | Default | Notes |
 |--------|---------|-------|
-| `nvme` | enabled | Build the nvme CLI binary |
-| `libnvme` | enabled | Build libnvme |
-| `fabrics` | enabled | NVMe-oF support; can disable for embedded/PCIe-only builds |
-| `json-c` | auto | Required in practice for all plugins |
-| `openssl` | auto | TLS/auth for NVMe-TCP (requires ≥3.0) |
-| `keyutils` | auto | Key management for NVMe-oF auth |
-| `plugins` | all | Comma-separated list or "all" |
-| `docs` | false | man / html / rst / all |
-| `tests` | true | Build unit tests |
+| `nvme`, `libnvme` | enabled | Build the program, the library |
+| `fabrics` | auto | NVMe-oF support; disable it for PCIe-only builds |
+| `mi` | auto | NVMe-MI support |
+| `json-c` | auto | JSON output; most vendor plugins need it |
+| `openssl` | auto | TLS and authentication |
+| `keyutils` | auto | Kernel keyring |
+| `libarchive`, `libkmod` | auto | Opened at run time when needed |
+| `plugins` | all | Comma-separated list, `[]` for none |
+| `plugin-modules` | auto | Each plugin is a module loaded when it is used |
+| `nvme-discoverd`, `nvme-keysd` | auto, disabled | The daemons |
+| `privsep`, `sandbox` | disabled | Privilege separation, decoder sandbox |
+| `docs` | false | false / man / html / rst / all |
+| `tests` | true | Build the tests |
+| `ioctl-tests` | false | libnvme ioctl tests; enable it for libnvme API changes |
+| `check-accessors` | false | Check the generated accessors instead of updating them |
 
-Generated header `nvme-config.h` carries git version string, feature flags (`CONFIG_JSONC`, `CONFIG_OPENSSL`, etc.), and directory paths.
+The generated header `nvme-config.h` carries feature flags (`CONFIG_JSONC`,
+`CONFIG_OPENSSL`, etc.) and directory paths.
 
 ---
 
 ## Command and plugin architecture
 
-### Built-in commands
+Every command is in a plugin. `CONTRIBUTING.md`, "Adding commands and
+plugins", is the reference; this is the short version.
 
-`nvme-builtin.h` lists 118 built-in commands via the X-macro pattern:
-
-```c
-ENTRY("id-ctrl",    "Send NVMe Identify Controller",   id_ctrl)
-ENTRY("smart-log",  "Retrieve SMART / Health Info log", smart_log)
-// ...
-```
-
-The macro expands (in `cmd_handler.h`) through 4 passes to generate:
-1. Function prototypes
-2. `struct command` instances
-3. `commands[]` array
-4. Plugin `struct` + `__attribute__((constructor))` registration
-
-Implementations live in `nvme.c` (most built-ins) and `nvme-cmds.c`.
-
-### Vendor plugins
-
-32 plugins under `plugins/<name>/`:
-
-```
-amzn  dapustor  dell  dera  fdp  feat  huawei  ibm  innogrit  inspur  intel
-lm  mangoboost  memblaze  micron  nbft  netapp  nvidia  ocp  sandisk
-scaleflux  seagate  sed  shannon  solidigm  ssstc  toshiba  transcend
-virtium  wdc  ymtc  zns
-```
-
-Each plugin is two files:
-- `{name}-nvme.h` — PLUGIN / COMMAND_LIST / ENTRY macro declarations
-- `{name}-nvme.c` — `#define CREATE_CMD` then `#include "{name}-nvme.h"` + implementations
-
-Plugins are linked statically (not dlopen). Each plugin's constructor calls `register_extension(&plugin)`.
+- A command is a `struct command` (`src/plugin.h`): `.name`, `.help`, `.fn`,
+  and optionally `.alias`, `.deprecated`, `.device` (whether it takes a
+  device operand), `.output_formats` and `.needs_root`.
+- The commands of a file are in a NULL-terminated `commands[]` array.
+- `NVME_PLUGIN_INIT()` defines the function which registers them:
+  `plugin_add_group(&plugin, NULL, commands)` and
+  `register_extension(&plugin)` for `nvme <plugin> <command>`, or
+  `plugin_add_group(&builtin, "<group title>", commands)` for a top-level
+  command, `nvme <command>`.
+- There are no `ENTRY()`/`COMMAND_LIST` macros and no `nvme-builtin.h` any
+  more. Don't copy them from old code.
+- Plugins are separate modules which nvme loads at run time, or linked in,
+  depending on `plugin-modules`.
 
 Command callback signature:
+
 ```c
 int cmd_func(int argc, char **argv, struct command *acmd, struct plugin *plugin);
 ```
 
-### Adding a new built-in command
+### Adding a command
 
-1. Add `ENTRY("name", "help text", function_name)` to `nvme-builtin.h`
-2. Implement `static int function_name(int argc, char **argv, struct command *cmd, struct plugin *plugin)` in `nvme.c`
-3. Declare local option struct, use `NVME_ARGS(opts, ...)` for standard args + extras
-4. Call `argconfig_parse(argc, argv, desc, opts)` to parse
-5. Use libnvme functions for device interaction
-6. Use `nvme_print_*` / `json_*` for output
+1. Pick the plugin of the area, e.g. `plugins/cmds-io`, `plugins/cmds-id`.
+2. Write the callback: an `OPT_ARGS(opts)` array, `parse_and_open()`, an
+   `nvme_init_*()` constructor of libnvme to fill a
+   `struct libnvme_passthru_cmd`, `libnvme_exec_admin_passthru()` or
+   `libnvme_exec_io_passthru()`, then the print function.
+3. Add its `struct command` to `commands[]`. For a top-level command, also
+   add the name to `plugin_commands` in the `meson.build` of the plugin.
+4. Add the man page, see "Documentation" below.
+5. Add a mock test, and an entry in the device fuzz target if the command
+   only reads and prints.
+6. Regenerate the command lists and the completions and commit them:
 
-### Adding a vendor plugin
+```bash
+meson compile -C .build update-cmd-lists
+meson compile -C .build update-completions
+```
 
-1. Create `plugins/{vendor}/{vendor}-nvme.h` — PLUGIN/COMMAND_LIST/ENTRY
-2. Create `plugins/{vendor}/{vendor}-nvme.c` — `#define CREATE_CMD`, `#include "{vendor}-nvme.h"`, implementations
-3. Add plugin name to `meson_options.txt` choices list
-4. Add to `plugins/meson.build`
+### Adding a plugin
+
+Create `plugins/<name>/<name>-nvme.c` and `plugins/<name>/meson.build`, which
+appends to `plugin_sources`, and add the name to the choices of the `plugins`
+option in `meson_options.txt`. `plugin_needs` names plugins whose functions
+it calls, `plugin_extra_deps` the libraries only it links.
 
 ---
 
-## Argument parsing (util/argconfig.h)
-
-Options are declared as arrays of `struct argconfig_commandline_options` using macros:
+## Argument parsing (src/argconfig.h)
 
 ```c
-OPT_FLAG("verbose",      'v', &cfg.verbose,      "increase verbosity")
-OPT_UINT("namespace-id", 'n', &cfg.namespace_id, "namespace identifier")
-OPT_STRING("input-file", 'i', "FILE", &cfg.input_file, "input file path")
-OPT_SUFFIX("data-len",   'z', &cfg.data_len,     "data length (supports suffixes)")
-OPT_FMT("output-format", 'o', &cfg.output_format,"output format: normal|json|binary")
-OPT_END()
+OPT_ARGS(opts) = {
+	OPT_UINT("namespace-id", 'n', &cfg.namespace_id, namespace_id,
+		 nvme_nsid_values),
+	OPT_FLAG("all", 'a', &cfg.all, all),
+	OPT_STRING("input-file", 'i', "FILE", &cfg.input_file, input),
+	OPT_END()
+};
+
+err = parse_and_open(&ctx, &hdl, argc, argv, desc, opts);
+if (err)
+	return err;
+flags = nvme_args.output_flags;
 ```
 
-The `NVME_ARGS(opts, ...)` macro auto-injects standard global options:
-- **Before**: `--verbose`/`-v`, `--output-format`/`-o`
-- **After**: `--timeout`, `--dry-run`, `--no-retries`, `--no-ioctl-probing`, `--output-format-version`
+- The global options (`--verbose`, `--quiet`, `--output-format`,
+  `--timeout`, `--dry-run`, `--no-retries`, ...) are registered once in
+  `src/global-options.c`. Every command accepts them. A command must not
+  use their names.
+- `parse_args()` (and so `parse_and_open()`) checks `--output-format` against
+  the `.output_formats` of the command and sets `nvme_args.output_flags`.
+- `OPT_INCLUDE()` includes a shared option array, e.g. the fabrics options
+  of `nvmf_options()` in `plugins/cmds-fabrics/fabrics.c`.
 
 ---
 
 ## Output / print flags
 
-```c
-enum nvme_print_flags {
-    NORMAL  = 0,
-    VERBOSE = 1 << 0,   // detailed field decoding
-    JSON    = 1 << 1,   // JSON output
-    VS      = 1 << 2,   // vendor-specific hex dump
-    BINARY  = 1 << 3,   // raw binary
-    TABULAR = 1 << 4,   // aligned table columns
-};
-```
+`enum nvme_print_flags` is in `src/args.h`: `NORMAL` (0), `VERBOSE`, `JSON`,
+`VS` (hex dump of vendor specific data), `BINARY`, `TABULAR`.
 
-Select output mode with `validate_output_format(cfg.output_format, &flags)`.
+The print functions are in the plugin of the command, with a table of
+functions per output format: `<name>-print.c/h` selects the table,
+`<name>-print-stdout.c`, `<name>-print-json.c` and `<name>-print-binary.c`
+implement it (e.g. `plugins/cmds-id/id-print*.c`). `src/nvme-print*.c` only
+has the helpers they share. The JSON files are built only with json-c.
+
+Use `shr_table_*` (`shared/table-util.h`) for aligned tables.
+
+The JSON output is an interface: don't change keys, types or structure.
 
 ---
 
@@ -250,40 +282,56 @@ Select output mode with `validate_output_format(cfg.output_format, &flags)`.
 - **Brace style**: Linux kernel — same line for `if`/`for`/`while`, next line for functions
 - **Naming**:
   - NVMe spec data layout types: `nvme_*`, `nvmf_*`
-  - libnvme public API: `nvme_*` (lib functions), `nvmf_*` (fabrics)
-  - CLI command functions: lowercase snake_case (`id_ctrl`, `smart_log`)
+  - libnvme public API: `libnvme_*`, `libnvmf_*` (fabrics), see
+    `.claude/rules/api-naming.md`
+  - `shared/` functions, types and macros: `shr_*`, `SHR_*`
+  - CLI command functions: lowercase snake_case
   - Macros: `UPPER_CASE`
-- **Error handling**: return negative `errno` on error; use `nvme_strerror()` / `perror()`
+- **Error handling**: return negative `errno` on error; print with
+  `nvme_show_err()` / `nvme_show_error()`, text from `libnvme_strerror()`
 - **No `.clang-format`** — kernel style by convention + checkpatch CI enforcement
-- **Cleanup macros**: RAII-like cleanup via `__cleanup_*` macros in `util/cleanup.h`
+- **Cleanup macros**: `__cleanup_free`, `__cleanup_fd` in
+  `shared/cleanup-util.h`; the ones for libnvme objects in `src/cleanup.h`
+
+More in `.claude/rules/coding-style.md`.
 
 ---
 
 ## libnvme (integrated library)
 
-`libnvme/` is **not** a git submodule — it is the full source, maintained in sync with nvme-cli. Key structure:
-
 ```
 libnvme/src/nvme/
-  types.h       NVMe spec-mirrored C types
-  cmds.h        Command definitions + send functions
-  lib.h         Public API (device tree, namespaces, paths)
-  accessors.h   Auto-generated getters/setters (do not edit by hand)
-  private.h     Internal structs (used by accessor generator)
-  fabrics.h     NVMe-oF specific API
-  ioctl.h       Raw IOCTL wrappers
-libnvme/src/
-  lib.c         Core implementation
-  ioctl.c       IOCTL implementation
-  fabrics.c     Fabrics/discovery implementation
-  accessors.c   Auto-generated accessor implementations
-libnvme/src/libnvme.ld      Hand-maintained ABI version script
-libnvme/src/nvme/accessors.ld  Auto-generated accessor ABI version script
+  nvme-types*.h         NVMe spec-mirrored C types, one header per
+                        specification (base: -common, -id, -feat, -log)
+  nvme-cmds-*.h         nvme_init_*() constructors which fill a
+                        struct libnvme_passthru_cmd
+  types.h               Only the __u8 ... __le64 typedefs
+  ioctl.h               Submit commands (libnvme_exec_admin_passthru(), ...)
+  lib.h, tree.h         Global context, device tree
+  fabrics.h, tid.h      NVMe-oF API, transport IDs
+  config*.c, registry.c, exclusion.c
+                        Configuration files, ownership registry, exclusions
+  mi*.h/c               NVMe-MI
+  private*.h            Internal structs (input of the accessor generator)
+  attr_accessors_specs.py  Input of the sysfs attribute accessor generator
+  generated/            Generated accessors, do not edit by hand
+  *-linux.c, *-freebsd.c, *-win.c, no-*.c
+                        Code per OS, stubs for features not built
+libnvme/src/*.ld        ABI version scripts, maintained by hand
+libnvme/libnvme3/       Python bindings (SWIG)
+libnvme/tests/          Unit tests; ioctl/ needs -Dioctl-tests=true
+libnvme/tools/generator/  The accessor generators
 ```
 
-**Important**: `accessors.h` and `accessors.c` are generated — do not edit by hand. The generator lives in `libnvme/` tree (Python scripts). The `check-accessors` job of the CI workflow `checks.yml` validates they are up to date.
+**Important**: the files in `generated/` are committed. See
+`.claude/rules/accessor-workflow.md`. The `check-accessors` job of the CI
+workflow `checks.yml` validates they are up to date.
 
-**NVMe-oF footprint constraint**: The `fabrics` build option can be disabled for embedded/PCIe-only targets. Anything fabrics-specific must remain in `fabrics.c` / `nvmf-*` files, not bleed into core nvme.c.
+The library file is `libnvme3.so`, e.g. `.build/libnvme/src/libnvme3.so`.
+
+**NVMe-oF footprint constraint**: the `fabrics` option can be disabled for
+embedded/PCIe-only targets. Fabrics code stays in `plugins/cmds-fabrics`, the
+daemons and the `*fabrics*` files of libnvme.
 
 ---
 
@@ -292,19 +340,17 @@ libnvme/src/nvme/accessors.ld  Auto-generated accessor ABI version script
 Run from `../nvme-cli/`:
 
 ```bash
-# Unit tests (fast, no hardware needed)
-meson test -C .build
-meson test -C .build --verbose
-
-# Functional tests (real hardware, configured in tests/config.json)
-cd tests && pytest
-
-# CI containers (for reproducible builds)
-# Images: ghcr.io/linux-nvme/{debian,fedora,tumbleweed}:latest
-# Cross-build: ghcr.io/linux-nvme/ubuntu-cross-{target}:latest
+meson test -C .build                          # everything without hardware
+meson test -C .build --suite unit --suite mock
+meson test -C .build 'micron - *'             # the tests of a component
 ```
 
-Unit tests live in `unit/` (C). Functional tests live in `tests/` (Python/pytest).
+A test is named `<component> - <test>` and is in one suite: `unit`, `mock`,
+`fuzz`, `check`, or `e2e` (real device, `-De2e-tests=true`). The suites are
+no plugin names: select a plugin with a name pattern.
+
+CI images for reproducible builds: `ghcr.io/linux-nvme/{debian,fedora,tumbleweed}:latest`,
+cross builds: `ghcr.io/linux-nvme/ubuntu-cross-{target}:latest`.
 
 Windows CI builds with `--werror`. To compile-check for Windows from Linux with
 llvm-mingw, see `.claude/rules/windows-cross-build.md`.
@@ -313,33 +359,43 @@ llvm-mingw, see `.claude/rules/windows-cross-build.md`.
 
 ## Documentation
 
-Man pages are in `Documentation/` as AsciiDoc (`.txt`) files. Build with:
-
-```bash
-meson setup .build -Ddocs=man
-meson compile -C .build
-```
-
-Each subcommand should have a corresponding `Documentation/nvme-{cmd}.txt`.
-Plugin commands: `Documentation/nvme-{vendor}-{cmd}.txt`.
+- Man pages are AsciiDoc: `Documentation/nvme-<cmd>.txt`, for plugin
+  commands `Documentation/nvme-<plugin>-<cmd>.txt`. Add a new page to the
+  lists in `Documentation/meson.build`.
+- The generated `*.1` and `*.html` files are in the tree, but are not
+  committed with a change: the maintainer regenerates them.
+- `cmds-main.txt` and `cmd-plugins.txt` are generated with
+  `update-cmd-lists`.
+- The guide is Markdown in `Documentation/guide/`, published with the man
+  pages on <https://nvme-cli.readthedocs.io>. It replaced the GitHub wiki,
+  which is disabled.
+- User-visible changes go into `NEWS.md`, relative to the last release.
 
 ---
 
 ## CI
 
-14 GitHub Actions workflows in `../nvme-cli/.github/workflows/`. The file
-names follow the sidebar names: `build-*`, `checks`/`checkpatch`,
+The GitHub Actions workflows are in `../nvme-cli/.github/workflows/`. The
+file names follow the sidebar names: `build-*`, `checks`/`checkpatch`,
 `nightly-*`, `release-*`. Key ones:
-- **build.yml** — matrix: Debian/Fedora/Tumbleweed × gcc/clang × debug/release
+- **build.yml** — matrix: Debian/Fedora/Tumbleweed × gcc/clang ×
+  debug/release with valgrind; cross, musl, static and muon builds
+- **build-privsep.yml** — privilege separation and the sandbox, on Linux and
+  FreeBSD
+- **build-docs.yml** — builds the documentation
 - **build-freebsd.yml** — FreeBSD build and tests in a VM, also for PRs
 - **build-windows.yml** — MSYS2 builds and unit tests, x86_64 and ARM64
-- **checks.yml** — generated accessors and completions are current, and
-  the libnvme ABI is compatible with the last release
+- **checks.yml** — generated accessors and completions are current, the
+  code uses the shared helpers (coccicheck), the guide builds without
+  warnings, and the libnvme ABI is compatible with the last release
 - **checkpatch.yml** — Linux kernel style (runs on every PR)
+- **ci-deps.yml** — builds dependencies the nightly tests install
 - **nightly-tests.yml** — blktests and nvme tests on a VM runner;
   uploads the coverage reports to Codecov
 - **nightly-analyzers.yml** — clang static analyzer and Coverity
+- **nightly-binary.yml** — publishes the static binary of master
 - **status-page.yml** — publishes the nightly results to GitHub Pages
+- **release.yml** — builds the release assets
 - **release-python.yml** — PyPI/TestPyPI uploads; the trusted publishers
   on both sites name this file, so a rename needs new publishers first
 
@@ -354,24 +410,3 @@ last run and deletes all runs of a workflow. A workflow stays in the
 Actions sidebar while it has runs, also after its file is deleted.
 
 Pre-built static binary: `https://github.com/linux-nvme/nvme-cli/releases/download/nightly/nvme-cli-latest-x86_64`
-
----
-
-## Key files quick-reference
-
-All paths are relative to `../nvme-cli/`.
-
-| File | Why it matters |
-|------|---------------|
-| `nvme.c` | Main implementation; start here for any built-in command |
-| `nvme-builtin.h` | Command registry; ENTRY() macros → function names |
-| `plugin.c` | Dispatch logic; how argv[1] resolves to a handler |
-| `util/argconfig.h` | All OPT_* macros; how options are declared |
-| `nvme.h` | nvme_args struct, NVME_ARGS macro, print flags |
-| `nvme-print-stdout.c` | Human output; add new print functions here |
-| `nvme-print-json.c` | JSON output counterpart |
-| `libnvme/src/nvme/lib.h` | libnvme public API declarations |
-| `libnvme/src/nvme/types.h` | Spec-mirrored NVMe data types |
-| `meson.build` | Build targets, dependencies, version |
-| `meson_options.txt` | All configurable build knobs |
-| `CONTRIBUTING.md` | Conventions for new commands and plugins |
