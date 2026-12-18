@@ -29,6 +29,12 @@ Signed-off-by: Full Name <email@example.com>
 - **No tool-attribution trailers**: do *not* add `Assisted-by:` (or any
   AI/tool attribution). The author owns the code regardless of which tools
   helped write it.
+- **No GitHub references**: do *not* add `Closes:`, `Link:` or similar tags,
+  and no issue or PR numbers or URLs. They go stale or depend on GitHub.
+  The git history must stay independent and self-contained: describe the
+  problem in the body. Put the references into the PR description.
+- **Fixes:** use it only for a commit in the git history, never for an issue
+  or PR: `Fixes: <12-digit hash> ("<subject>")`.
 
 ## Example
 
