@@ -31,15 +31,11 @@ Before writing a small utility, grep for one — `shared/` already has most of t
 ## Unused parameters and ignored return values
 
 - **Do not cast to `void`.** No `(void)param;` for an unused parameter or variable and no `(void)func();` for an ignored return value. The build uses `-Wall`, which warns about neither. gcc also ignores the cast for a function marked `warn_unused_result`.
-- **Mark an unused parameter with `__shr_unused`** (`shared/compiler-attributes-util.h`), not with a raw `__attribute__((unused))`. Only do so where the code around does; most callbacks and command functions leave the parameters unmarked.
-- **The attribute goes after the parameter name**, as `__maybe_unused` in the Linux kernel. For a function it goes after the storage class:
-  ```c
-  static int on_timeout(sd_event_source *src __shr_unused, void *user_data)
-  static __shr_unused int helper(void)
-  ```
-- **Never use `__shr_unused` in the installed libnvme headers.** `shared/` is internal and not part of the public interface. If such a header needs the attribute, a raw `__attribute__((unused))` is right.
+- **Do not annotate unused parameters**, neither with `__shr_unused` nor with `__attribute__((unused))`. The compiler does not warn about them.
+- **`__shr_unused` (`shared/compiler-attributes-util.h`) is the last resort**, for a warning that cannot be avoided in another way. First try to change the code, e.g. drop the variable. It goes after the name of a parameter or variable, and after the storage class of a function.
+- **Never use `__shr_unused` in the installed libnvme headers.** `shared/` is internal and not part of the public interface.
 - **Use a return value that matters.** If no caller can act on the error, let the function return `void`. If one call ignores a result which most other callers check, Coverity may report it: handle the result, or dismiss the report.
-- **Loops over a JSON object that need only the values** use `json_object_object_foreachC()`. `json_object_object_foreach()` declares a `key` variable, which causes a warning if it is not used.
+- **Loops over a JSON object that need only the values** use `json_object_object_foreachC()`. `json_object_object_foreach()` declares a `key` variable, and the compiler warns if it is not used.
 
 ## Whitespace and layout
 
