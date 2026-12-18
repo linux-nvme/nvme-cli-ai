@@ -8,7 +8,8 @@ fix findings, and how to get coverage where fuzzed data never reaches.
 
 ## The targets
 
-- `argconfig`, `ini`, `global-config`, `fabrics-conf`: parsers.
+- `argconfig`, `ini`, `global-config`, `fabrics-conf`, `nbft`: parsers.
+- `iostat`: the I/O statistics of `nvme top`, from a captured sysfs tree.
 - `device`: the most productive one. It runs nvme-cli commands in-process
   and answers every command the program sends to the device from the
   fuzzed input, through the device mock (`tests/cli/libmock_nvme.c` built

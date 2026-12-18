@@ -10,7 +10,7 @@ This list only applies to **your own** PRs, where you hold yourself to a clean `
 
 ## `__cleanup_*` — "Missing a blank line after declarations" (filtered)
 
-checkpatch does not recognize `__cleanup_free`, `__cleanup_json`, `__cleanup_libnvme_free`, etc. as variable declarations. It reports a missing blank line when a `__cleanup_*` declaration is next to another declaration.
+checkpatch does not recognize `__cleanup_free`, `__cleanup_json_object`, `__cleanup_libnvme_free`, etc. as variable declarations. It reports a missing blank line when a `__cleanup_*` declaration is next to another declaration.
 
 Since `1cb15e57e` (2026-10-07), `scripts/checkpatch-filter.pl` drops this warning. CI, `make checkpatch` and `make checkpatch-diff` all pipe checkpatch through it, so the warning is not shown and does not fail CI. If you see it, you ran `checkpatch.pl` directly. Pipe its output through the script, or use the make targets. Another false positive that can be matched reliably can go into the script too.
 
@@ -20,7 +20,7 @@ This warning came from piping a whole series into checkpatch as one patch: the a
 
 ## `for_each` in a function name — bogus brace-placement ERROR
 
-checkpatch treats any identifier where `for_each` is followed by more characters (e.g. `libnvmf_config_for_each_conn`) as an iterator macro and demands `{` on the same line as the declaration — a false ERROR on an ordinary function definition. Names *ending* in `for_each` (e.g. `libnvmf_exclusion_entry_for_each`) parse fine. This is also the codebase's own naming convention regardless: name iterators `<object>_for_each`, never `for_each_<object>`.
+checkpatch treats any identifier where `for_each` is followed by more characters (e.g. `libnvmf_foo_for_each_conn`) as an iterator macro and demands `{` on the same line as the declaration — a false ERROR on an ordinary function definition. Names *ending* in `for_each` (e.g. `libnvmf_exclusion_entry_for_each`) parse fine. This is also the codebase's own naming convention regardless: name iterators `<object>_for_each`, never `for_each_<object>`.
 
 ## Function printing its own name — "Prefer `"%s...", __func__`" (filtered in `tests/`)
 
@@ -28,13 +28,17 @@ When a function logs its own name as a literal (e.g. `printf("test_foo:\n")`), c
 
 Since `568e221d3` (2026-10-08), `scripts/checkpatch-filter.pl` drops this warning for files in a `tests/` directory. Outside `tests/`, the warning still appears. Accept it there for the same reason.
 
+## Generated shell completions — line length (filtered)
+
+The lines in `completions/` are as long as the generator makes them. `scripts/checkpatch-filter.pl` drops the line length warnings for these files.
+
 ## Code-generator annotation comments over 80 columns
 
 Lines like `struct libnvme_global_ctx { // !generate-accessors:read=none,write=none,prefix=libnvme !generate-python:alias=GlobalCtx` must stay on one line — the generator's parser needs the whole annotation together, even though it happens to tolerate the annotation being split onto its own line below the opening brace (verified: regenerating with it split produces byte-identical output). Splitting it just to satisfy the 80-column check is not worth the divergence from the pattern every other annotated struct uses. Accept the LONG_LINE warning here.
 
-## `volatile` on a field that's deliberately never cached
+## `volatile` where it is required
 
-checkpatch flags every `volatile` declaration with "Use of volatile is usually wrong." In the lazy-sysfs accessor structs (`libnvme_ctrl_sysfs`, `libnvme_path_sysfs`, …), a `volatile`-qualified member is a deliberate design choice — the whole point is that it's re-read from sysfs on every call and never cached, so the C keyword documents real intent, not a mistake. Precedent for legitimate `volatile` predates this pattern too (`shared/sig-util-linux.c`, `shared/sig-util-win.c`, `libnvme/tests/register.c`). Don't remove `volatile` or restructure the field just to silence this warning when the semantics genuinely require it.
+checkpatch flags every `volatile` declaration with "Use of volatile is usually wrong." It is right for signal flags (`volatile sig_atomic_t` in `shared/sig-util.h`), memory-mapped registers (`shared/mmio-util.h`) and clearing secrets (`shared/sha256-util.c`). Don't remove `volatile` there to silence the warning.
 
 ## `sscanf` — "Prefer kstrto\<type\> to single variable sscanf"
 
@@ -46,30 +50,11 @@ On a function signature that wraps across lines, checkpatch's pointer-spacing he
 
 ## Wrapped `OPT_*` help/description strings — "quoted string split across lines" (`SPLIT_STRING`)
 
-checkpatch's `SPLIT_STRING` check exists so a message that appears verbatim in a kernel log stays one grep'able string instead of being silently reconstructed from concatenated literals at compile time. That rationale is about *runtime log output*, not source text in general. An `OPT_STRING`/`OPT_FLAG` help/description string (e.g. `desc_persistent` in `src/config-create.c`) is never emitted to a log for someone to grep — it only ever reaches `--help` text — so wrapping it across multiple string-literal lines for source readability carries none of the downside the rule exists to prevent. Confirmed 2026-08-10: `desc_persistent`'s wrapping is fine as-is; the general "never wrap string literals" convention (see `coding-style.md`) is about grep'able runtime messages, not argument help text.
-
-## `OPT_*` entries in a shared args macro (e.g. `NVMF_ARGS` in `src/fabrics.h`) — line length
-
-Every entry in this macro is already one unwrapped line, column-aligned with its siblings for readability, and already exceeds 80 columns as a block-wide, pre-existing convention — not something a single new/edited entry introduced. Confirmed 2026-08-17: wrapping just the one or two lines you happen to touch, to satisfy the 80-column check in isolation, breaks that alignment and looks worse than just accepting the warning. Leave `OPT_*` entries in this macro as single lines and accept the `LONG_LINE` warning, matching every sibling entry already there.
+checkpatch's `SPLIT_STRING` check exists so a message that appears verbatim in a kernel log stays one grep'able string instead of being silently reconstructed from concatenated literals at compile time. That rationale is about *runtime log output*, not source text in general. An `OPT_STRING`/`OPT_FLAG` help/description string (e.g. `desc_persistent` in `plugins/cmds-config/config-create.c`) is never emitted to a log for someone to grep — it only ever reaches `--help` text — so wrapping it across multiple string-literal lines for source readability carries none of the downside the rule exists to prevent. Confirmed 2026-08-10: `desc_persistent`'s wrapping is fine as-is; the general "never wrap string literals" convention (see `coding-style.md`) is about grep'able runtime messages, not argument help text.
 
 ## Rows of a column-aligned table — line length
 
 A static table whose rows are column-aligned (e.g. `keys[]` in `libnvme/src/nvme/config-ini.c`) is easier to read when every row is one line. Keep a new row on one line, aligned with its siblings, even if it goes over 80 columns. Do not wrap it. Confirmed 2026-09-28 for the `key-source` row. Accept the `LONG_LINE` warning.
-
-## `NVME_ARGS_OUTPUT_FORMATS` continuation lines — line length, but NOT indentation
-
-Editing an `OPT_*` help string in `src/args.h` puts its continuation line into the diff, and checkpatch then reports three hits against a line whose length and indentation the edit never changed. Only one of the three is a false positive.
-
-**Accept:** `WARNING: line length of 88 exceeds 80 columns`. Every line in this macro aligns its trailing `\` at display column 88. Pulling one line's backslash left to satisfy the check in isolation misaligns it from all 25 siblings — the same case, and the same ruling, as the `NVMF_ARGS` entry above.
-
-**Fix:** `ERROR: code indent should use tabs where possible` and `WARNING: please, no spaces at the start of a line`. The block is **mixed**, not uniformly space-indented: four continuation lines use spaces (verbose, quiet, timeout, dry-run) and six already use three tabs plus a space (no-retries, no-ioctl-probing, output-format-version, set-options ×2). Tabs are the majority and are kernel style, so convert the line you touched:
-
-```c
-		OPT_FLAG("quiet",        0, &nvme_args.quiet,                          \
-			 "suppress informational output"),                             \
-```
-
-Keep the backslash at column 88. Confirmed 2026-08-28 on PR #3941: this took the CI checkpatch job from 1 error + 2 warnings to 0 errors + 1 warning. The job stays red either way — `checkpatch.pl` exits 1 on warnings alone — but the error is gone.
 
 ## Length-preserving rename on an already-over-80 line
 

@@ -4,16 +4,16 @@
 
 ## Prefer existing helpers over reinventing them
 
-Before writing a small utility, grep for one — nvme-cli/libnvme already has most of them, and a duplicate is a review rejection.
+Before writing a small utility, grep for one — `shared/` already has most of them (strings, parsing, files, time, tables, unaligned access, ...), and a duplicate is a review rejection. The `coccicheck` job in CI finds some open-coded cases; run it with `make coccicheck`.
 
-- **`xstrdup(s)`** (`libnvme/src/nvme/private.h`) — an allocation-checking `strdup` that returns `NULL` for a `NULL` input. Use it instead of hand-rolling `strdup` + NULL-check, or `malloc` + `strcpy`.
+- **`shr_xstrdup(s)`** (`shared/string-util.h`) — an allocation-checking `strdup` that returns `NULL` for a `NULL` input. Use it instead of hand-rolling `strdup` + NULL-check, or `malloc` + `strcpy`.
 - **`asprintf(&p, fmt, …)`** — use it to build a string whose length you'd otherwise have to compute. It replaces the `malloc(N)` + `snprintf(p, N, …)` pattern (and removes the risk of an off-by-one `N`). Remember to check its return value and `free(p)`.
-- **Trimming whitespace** — a trimming helper already exists (`trim_white_space()`); reuse it rather than open-coding another `while (isspace(*p)) p++` loop.
+- **Trimming whitespace** — `shr_ltrim()` and `shr_rtrim()` (`shared/string-util.h`) exist; reuse them rather than open-coding another `while (isspace(*p)) p++` loop.
 - **Parsing `key=value;…` transport strings** — use `libnvmf_tid_parse()`. Do not add a second, parallel parser for the same syntax.
 
 ## Paths and environment variables
 
-- **Never hard-code `/etc`.** Use the build-provided **`SYSCONFDIR`** prefix, exactly as the existing code does: `#define PATH_FOO SYSCONFDIR "/nvme/foo"` (see `fabrics.c`, `libnvme/src/nvme/fabrics.c`). This is what lets distributions relocate config.
+- **Never hard-code `/etc`.** Use the build-provided **`SYSCONFDIR`** prefix, exactly as the existing code does: `#define PATH_FOO SYSCONFDIR "/nvme/foo"` (see `libnvme/src/nvme/fabrics.c`). This is what lets distributions relocate config.
 - **Environment variables that libnvme reads use the `LIBNVME_` prefix** (e.g. an override for a config directory). Keep the namespace consistent so the variables are discoverable and don't collide.
 
 ## Control flow
@@ -34,8 +34,9 @@ Before writing a small utility, grep for one — nvme-cli/libnvme already has mo
 - **Add a blank line before the final `return`** of a function, and use blank lines to separate logical blocks. Dense, unbroken function bodies draw review comments.
 - **Wrapped function arguments in headers get a double-tab indent**, matching the style the headers already use:
   ```c
-  __libnvme_public void libnvmf_tid_set_transport(
-                  struct libnvmf_tid *p, const char *val);
+  int libnvme_get_log(struct libnvme_transport_handle *hdl,
+                  struct libnvme_passthru_cmd *cmd, bool rae,
+                  __u32 xfer_len);
   ```
 
 ## Comments

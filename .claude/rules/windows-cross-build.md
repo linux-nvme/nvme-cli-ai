@@ -1,7 +1,7 @@
 # Windows cross build from Linux
 
 nvme-cli builds on Windows (MSYS2). CI has two Windows jobs in
-`.github/workflows/build.yml`:
+`.github/workflows/build-windows.yml`:
 
 - `windows-msys2-ucrt64`: x86_64, gcc
 - `windows-msys2-clangarm64`: ARM64, clang
