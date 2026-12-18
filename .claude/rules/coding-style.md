@@ -35,7 +35,7 @@ Before writing a small utility, grep for one — `shared/` already has most of t
 - **`__shr_unused` (`shared/compiler-attributes-util.h`) is the last resort**, for a warning that cannot be avoided in another way. First try to change the code, e.g. drop the variable. It goes after the name of a parameter or variable, and after the storage class of a function.
 - **Never use `__shr_unused` in the installed libnvme headers.** `shared/` is internal and not part of the public interface.
 - **Use a return value that matters.** If no caller can act on the error, let the function return `void`. If one call ignores a result which most other callers check, Coverity may report it: handle the result, or dismiss the report.
-- **Loops over a JSON object that need only the values** use `json_object_object_foreachC()`. `json_object_object_foreach()` declares a `key` variable, and the compiler warns if it is not used.
+- **Loops over a JSON object that need only the values** use `json_object_for_each_value()` (`src/nvme-json.h`). `json_object_object_foreach()` declares a `key` variable, and the compiler warns if it is not used.
 
 ## Whitespace and layout
 
