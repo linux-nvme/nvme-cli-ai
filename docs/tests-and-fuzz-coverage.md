@@ -7,8 +7,7 @@ aren't fuzzed yet. This page shows how to close them with
 of [nvme-cli-ai](https://github.com/linux-nvme/nvme-cli-ai). Using an AI
 assistant is optional: every step works by hand as well. The in-tree
 reference is "Add tests for a command" in
-[CONTRIBUTING.md](https://github.com/linux-nvme/nvme-cli/blob/master/CONTRIBUTING.md#add-tests-for-a-command)
-(added by [#4323](https://github.com/linux-nvme/nvme-cli/pull/4323)), and
+[CONTRIBUTING.md](https://github.com/linux-nvme/nvme-cli/blob/master/CONTRIBUTING.md#add-tests-for-a-command) and
 [Testing](https://nvme-cli.readthedocs.io/en/latest/testing.html) in the
 nvme-cli guide describes the tools.
 
@@ -69,7 +68,7 @@ A mock test runs the real `nvme` binary against a mocked controller. The
 mock (`tests/cli/libmock_nvme.c`) intercepts the ioctls and forwards every
 command to a Python object in the test, which answers it. See
 `tests/cli/nvme_mock.py` and `nvme_mock_ipc.py`, and as examples
-`tests/cli/ocp/` (one file per command, a shared controller class),
+`tests/cli/cmds_ocp/` (one file per command, a shared controller class),
 `tests/cli/wdc/` (several models) and `tests/cli/micron/`.
 
 A test:
@@ -86,14 +85,14 @@ A test:
 Example prompt:
 
 > Add mock tests for `nvme <vendor> <command>` in `tests/cli/<vendor>/`,
-> following `tests/cli/ocp/`. The log page layout is in `<file>`; the output
+> following `tests/cli/cmds_ocp/`. The log page layout is in `<file>`; the output
 > of a real drive is in `<file>`. Use non-zero values in every field so a
 > wrong offset shows up. Check normal and JSON output. Run the tests in
 > `.build` and `.build-asan`.
 
 What to check before you send it:
 
-- `meson test -C .build --suite <vendor>` and the same in `.build-asan`
+- `meson test -C .build '<vendor> - *'` and the same in `.build-asan`
   pass.
 - The test fails when the code is wrong: break a field offset in the
   printer, rebuild (make sure the build really succeeded), and see the test
@@ -153,21 +152,17 @@ What to check:
 
 ## The issues
 
+The issues open on 2026-12-18:
+
 | Plugin | Mock tests | Fuzz table |
 |---|---|---|
-| core | | [#4322](https://github.com/linux-nvme/nvme-cli/issues/4322) |
+| core | [#4324](https://github.com/linux-nvme/nvme-cli/issues/4324) | [#4322](https://github.com/linux-nvme/nvme-cli/issues/4322) |
 | Sandisk (sndk, wdc) | [#4312](https://github.com/linux-nvme/nvme-cli/issues/4312) | [#4303](https://github.com/linux-nvme/nvme-cli/issues/4303), [#4289](https://github.com/linux-nvme/nvme-cli/issues/4289) |
 | Micron | | [#4304](https://github.com/linux-nvme/nvme-cli/issues/4304) |
-| OCP | [#4313](https://github.com/linux-nvme/nvme-cli/issues/4313) | [#4305](https://github.com/linux-nvme/nvme-cli/issues/4305) |
+| OCP | | [#4305](https://github.com/linux-nvme/nvme-cli/issues/4305) |
 | Memblaze | [#4314](https://github.com/linux-nvme/nvme-cli/issues/4314) | [#4306](https://github.com/linux-nvme/nvme-cli/issues/4306) |
-| NetApp | [#4315](https://github.com/linux-nvme/nvme-cli/issues/4315) | [#4307](https://github.com/linux-nvme/nvme-cli/issues/4307) |
-| Samsung | | [#4308](https://github.com/linux-nvme/nvme-cli/issues/4308) |
 | ScaleFlux | [#4316](https://github.com/linux-nvme/nvme-cli/issues/4316) | [#4309](https://github.com/linux-nvme/nvme-cli/issues/4309) |
 | Solidigm | [#4317](https://github.com/linux-nvme/nvme-cli/issues/4317) | [#4310](https://github.com/linux-nvme/nvme-cli/issues/4310) |
-| Amazon | [#4318](https://github.com/linux-nvme/nvme-cli/issues/4318) | |
-| IBM | [#4319](https://github.com/linux-nvme/nvme-cli/issues/4319) | |
-| MangoBoost | [#4320](https://github.com/linux-nvme/nvme-cli/issues/4320) | |
 | Plugins without a maintainer | [#4321](https://github.com/linux-nvme/nvme-cli/issues/4321) | [#4311](https://github.com/linux-nvme/nvme-cli/issues/4311) |
 
-The maintainers of each plugin are listed in `MAINTAINERS`
-([#4302](https://github.com/linux-nvme/nvme-cli/pull/4302)).
+The maintainers of each plugin are listed in `MAINTAINERS`.
