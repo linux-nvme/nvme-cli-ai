@@ -349,8 +349,9 @@ A test is named `<component> - <test>` and is in one suite: `unit`, `mock`,
 `fuzz`, `check`, or `e2e` (real device, `-De2e-tests=true`). The suites are
 no plugin names: select a plugin with a name pattern.
 
-CI images for reproducible builds: `ghcr.io/linux-nvme/{debian,fedora,tumbleweed}:latest`,
-cross builds: `ghcr.io/linux-nvme/ubuntu-cross-{target}:latest`.
+CI images for reproducible builds:
+`ghcr.io/linux-nvme/containers/nvme-cli-{debian,fedora,tumbleweed}:latest`,
+cross builds: `ghcr.io/linux-nvme/containers/nvme-cli-ubuntu-cross-{target}:latest`.
 
 Windows CI builds with `--werror`. To compile-check for Windows from Linux with
 llvm-mingw, see `.claude/rules/windows-cross-build.md`.

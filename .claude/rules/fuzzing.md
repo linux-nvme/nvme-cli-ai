@@ -214,9 +214,9 @@ model table.
   `gh api --allow-escape-sequences repos/<owner>/<repo>/actions/jobs/<id>/logs`.
   The "log files" artifact has the full test log with the assertion.
 - Reproduce cross failures with the CI image
-  (`ghcr.io/linux-nvme/ubuntu-cross-<arch>`, `scripts/build.sh -b release
-  -c gcc -t <arch> cross`). s390x is big-endian and catches byte-order and
-  bitfield bugs.
+  (`ghcr.io/linux-nvme/containers/nvme-cli-ubuntu-cross-<arch>`,
+  `scripts/build.sh -b release -c gcc -t <arch> cross`). s390x is big-endian
+  and catches byte-order and bitfield bugs.
 - CI also runs the Python unit tests under valgrind. A blocking wait that
   relies on a signal to interrupt it hangs there and on FreeBSD; wait with
   timeouts.
